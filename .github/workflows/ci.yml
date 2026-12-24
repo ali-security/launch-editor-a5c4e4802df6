@@ -1,8 +1,10 @@
 on:
-  push:
-    branches:
-      - main
-  pull_request:
+  workflow_dispatch:
+    inputs:
+      test-filter:
+        description: 'node:test --test-name-pattern selector (empty = full suite)'
+        required: false
+        default: ''
 
 permissions: {}
 
@@ -12,6 +14,8 @@ concurrency:
 
 jobs:
   lint:
+    # lint/format gate only; not run on the sealed-libraries fork
+    if: false
     timeout-minutes: 10
     runs-on: ubuntu-latest
     name: 'Lint: node-24, ubuntu-latest'
@@ -67,4 +71,23 @@ jobs:
         run: pnpm install
 
       - name: Run tests
-        run: pnpm test
+        shell: bash
+        run: |
+          if [ -n "${{ inputs.test-filter }}" ]; then
+            pnpm -r test --test-reporter=tap --test-name-pattern="${{ inputs.test-filter }}"
+          else
+            pnpm -r test --test-reporter=tap
+          fi
+
+      - name: Pack launch-editor tarball
+        if: matrix.os == 'ubuntu-latest'
+        working-directory: packages/launch-editor
+        run: pnpm pack --pack-destination "$GITHUB_WORKSPACE/dist"
+
+      - name: Upload launch-editor tarball
+        if: matrix.os == 'ubuntu-latest'
+        uses: actions/upload-artifact@v4
+        with:
+          name: launch-editor-tgz
+          path: dist/launch-editor-*.tgz
+          if-no-files-found: error

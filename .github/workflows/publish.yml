@@ -1,14 +1,13 @@
 name: Publish
 
 on:
-  push:
-    tags:
-      - 'v*'
+  workflow_dispatch:
 
 jobs:
   publish:
     # prevents this action from running on forks
     if: github.repository == 'vitejs/launch-editor'
+    timeout-minutes: 10
     runs-on: ubuntu-latest
     permissions:
       contents: read
